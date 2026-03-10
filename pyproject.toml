@@ -1,0 +1,15 @@
+[project]
+name = "embedding-playground"
+version = "0.1.0"
+description = "Embedding behavior verification playground using OCI GenAI"
+requires-python = ">=3.9"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

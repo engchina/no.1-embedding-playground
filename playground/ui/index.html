@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embedding Playground</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Embedding Playground</h1>
+    <span class="model-badge" id="modelBadge">読み込み中...</span>
+    <span class="dim-badge" id="dimBadge">-</span>
+  </header>
+
+  <div class="status-bar">
+    <div class="status-item"><span class="status-dot" id="statusDot"></span><span id="statusText">...</span></div>
+    <div class="status-item">候補文書: <strong id="docCount">0</strong></div>
+    <div class="status-item">キャッシュ: <strong id="cacheHitRate">-</strong></div>
+  </div>
+
+  <div class="container">
+    <nav class="tabs">
+      <button class="tab active" data-panel="overview">使い方</button>
+      <button class="tab" data-panel="heatmap">ヒートマップ</button>
+      <button class="tab" data-panel="tokenization">Q2: トークン化</button>
+      <button class="tab" data-panel="exact-match">Q3: 完全一致</button>
+      <button class="tab" data-panel="weighting">Q4: 重み付け</button>
+      <button class="tab" data-panel="visual">Q5: 文字と画像</button>
+      <button class="tab" data-panel="delimiters">Q6: 区切り文字</button>
+    </nav>
+
+    <!-- ─── Overview Panel ───────────────────────────────────────────────── -->
+    <div class="panel active" id="panel-overview">
+      <div class="card page-hero-card">
+        <div class="page-hero">
+          <div class="page-hero-copy">
+            <span class="page-eyebrow">Heatmap First</span>
+            <h3>ヒートマップ基準で Q2-Q6 を横断比較</h3>
+            <p class="desc">各タブの見方をそろえ、まず近さを把握してから、トークン化・完全一致・重み付け・画像・区切り文字へ掘り下げる構成にしています。モデル内部の真の tokenizer を表示するのではなく、類似度と検索順位から挙動を読み解く UI です。</p>
+          </div>
+          <div class="hero-note">
+            <span class="hero-note-label">データ準備</span>
+            <strong>ドキュメント登録は不要です</strong>
+            <p>検索系の実験は、必要なときだけサンプル文書を自動で準備します。Q2-Q6 をそのまま試せます。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="section-kicker">Quick Start</span>
+        <h3>3ステップで確認</h3>
+        <div class="quickstart-grid">
+          <div class="quickstart-card">
+            <span class="flow-step">1</span>
+            <strong>まずヒートマップ</strong>
+            <p>似ている表現と離れている表現を先に把握し、比較の土台を作ります。</p>
+          </div>
+          <div class="quickstart-card">
+            <span class="flow-step">2</span>
+            <strong>Q2-Q6 を選ぶ</strong>
+            <p>同じ問いを、粒度・完全一致・重み・画像・区切りの切り口で見直します。</p>
+          </div>
+          <div class="quickstart-card">
+            <span class="flow-step">3</span>
+            <strong>結果を横並びで読む</strong>
+            <p>各タブとも、入力ガイド、比較カード、行列や順位差で読み方を統一しています。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="section-kicker">Preset</span>
+        <h3>すぐに試す</h3>
+        <p class="desc">代表的な問いに合わせて入力値をまとめてセットします。</p>
+        <div class="preset-grid">
+          <button class="preset-btn" onclick="applyPreset('household')">Q2-Q3: 世帯管理番号</button>
+          <button class="preset-btn" onclick="applyPreset('priority')">Q4: 共同利用方式重視</button>
+          <button class="preset-btn" onclick="applyPreset('visual')">Q5: 赤字を文字と画像で比較</button>
+          <button class="preset-btn" onclick="applyPreset('delimiter')">Q6: 区切り文字比較</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="section-kicker">Experiments</span>
+        <h3>見る順番</h3>
+        <div class="experiment-index-grid">
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">入口</span>
+            <h4>ヒートマップ</h4>
+            <p>語句同士の近さを一覧で確認し、どこが塊になるかを掴みます。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('heatmap')">開く</button>
+          </div>
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">Q2</span>
+            <h4>トークン化</h4>
+            <p>Query がどの粒度で近い候補を引き寄せているかを分解して見ます。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('tokenization')">開く</button>
+          </div>
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">Q3</span>
+            <h4>完全一致</h4>
+            <p>ベクトル検索だけでは足りない部分を、完全一致と除外語で補正します。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('exact-match')">開く</button>
+          </div>
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">Q4</span>
+            <h4>重み付け</h4>
+            <p>同じ候補群に対して、どの語を強く見るかで順位がどう変わるかを比較します。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('weighting')">開く</button>
+          </div>
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">Q5</span>
+            <h4>文字と画像</h4>
+            <p>テキスト Query の書き方を変えながら、画像との近さを見比べます。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('visual')">開く</button>
+          </div>
+          <div class="experiment-index-card">
+            <span class="experiment-index-label">Q6</span>
+            <h4>区切り文字</h4>
+            <p>半角スペース、改行、括弧などで埋め込みと検索順位がどう揺れるかを確認します。</p>
+            <button class="btn btn-secondary" onclick="jumpToPanel('delimiters')">開く</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Heatmap Panel ───────────────────────────────────────────────── -->
+    <div class="panel" id="panel-heatmap">
+      <div class="card">
+        <h3>Embedding 類似度ヒートマップ</h3>
+        <p class="desc">複数テキスト間のコサイン類似度をまとめて比較します。近い組み合わせと離れている組み合わせを一覧で確認できるため、検証の入口として使いやすいページです。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>語句同士の距離感</strong>
+            <p>似た語の塊と、離れる語を先に把握します。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>比較したい語句を複数行</strong>
+            <p>2件以上の候補を並べると全体像が見えます。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>平均 / 最強 / 最弱ペア</strong>
+            <p>サマリーとペア一覧から差分の大きい組み合わせを拾います。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('household')">世帯管理番号セット</button>
+        </div>
+        <div class="form-group">
+          <label>比較テキスト（1行に1つ、2件以上）</label>
+          <textarea id="heatmapTexts" rows="6">世帯管理番号
+世帯番号
+管理番号
+世帯管理
+番号管理</textarea>
+        </div>
+        <button class="btn btn-primary" onclick="runHeatmap(event)">比較実行</button>
+        <div id="heatmapViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>比較結果はここに表示されます</strong>
+            <p>2件以上のテキストを入力して「比較実行」を押すと、サマリー・ヒートマップ・ペア別類似度が並びます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Q2: Tokenization Panel ──────────────────────────────────────── -->
+    <div class="panel" id="panel-tokenization">
+      <div class="card">
+        <h3>Q2: トークン化・ベクトル化分析</h3>
+        <p class="desc">入力テキストを文字 / 擬似語彙単位 / bigram に分解し、全文ベクトルとの近さと、検索コーパス内でなぜ特定候補が上位に来るかを確認します。検索理由は図とスコア行列で表示します。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>Query の効き方</strong>
+            <p>全文と部分単位のどれが近いかを比較します。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>1つの Query と比較語句</strong>
+            <p>下段の比較語句は 1 行 1 件で追加できます。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>分解候補 / 検索理由 / 行列</strong>
+            <p>どの単位が文書上位化に寄与したかを追います。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('household')">世帯管理番号セット</button>
+        </div>
+        <div class="form-group">
+          <label>分析クエリ</label>
+          <input type="text" id="tokenQuery" value="世帯管理番号">
+        </div>
+        <div class="form-group">
+          <label>比較テキスト（1行に1つ）</label>
+          <textarea id="tokenCompare" rows="3">世帯番号
+管理番号
+世帯管理番号を教えてください</textarea>
+        </div>
+        <p class="desc subtle-note">サンプル文書または既存コーパスがある場合、下段に「検索理由分析」が表示されます。</p>
+        <button class="btn btn-primary" onclick="runTokenization(event)">分析実行</button>
+        <div id="tokenViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>分解結果と検索理由がここに表示されます</strong>
+            <p>実行すると、分解候補、類似度比較、検索理由分析、スコア行列を同じ枠で確認できます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Q3: Exact Match Panel ───────────────────────────────────────── -->
+    <div class="panel" id="panel-exact-match">
+      <div class="card">
+        <h3>Q3: 完全一致検索</h3>
+        <p class="desc">ベクトル検索+完全一致ブーストの効果を比較します。通常順位と調整後順位の差分も表示するため、「世帯管理番号」で「世帯番号」を落とせるかが追いやすくなっています。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>意味検索の補正効果</strong>
+            <p>完全一致と除外語で順位をどこまで制御できるか見ます。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>Query / 一致語 / 除外語</strong>
+            <p>完全一致フレーズは複数行で追加できます。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>通常 vs 補正後</strong>
+            <p>順位差テーブルで上がった候補と落ちた候補を確認します。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('household')">世帯管理番号セット</button>
+        </div>
+        <div class="form-group">
+          <label>検索クエリ</label>
+          <input type="text" id="exactQuery" value="世帯管理番号">
+        </div>
+        <div class="form-group">
+          <label>完全一致フレーズ（1行に1つ）</label>
+          <textarea id="exactPhrases" rows="2">世帯管理番号</textarea>
+        </div>
+        <div class="form-group">
+          <label>除外したいフレーズ（1行に1つ）</label>
+          <textarea id="excludePhrases" rows="2">世帯番号</textarea>
+        </div>
+        <div class="form-group">
+          <label>ブーストスコア</label>
+          <input type="number" id="exactBoost" value="0.1" step="0.01" min="0" max="1">
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="excludeNonExact"> 完全一致しない候補を除外</label>
+        </div>
+        <button class="btn btn-primary" onclick="runExactMatch(event)">検索実行</button>
+        <div id="exactViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>通常検索と補正後検索をここで比較します</strong>
+            <p>実行すると、通常順位、完全一致ブースト後、順位差テーブルが同じフォーマットで表示されます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Q4: Weighting Panel ─────────────────────────────────────────── -->
+    <div class="panel" id="panel-weighting">
+      <div class="card">
+        <h3>Q4: キーワード重み付け検索</h3>
+        <p class="desc">同じ4件の例示スライドに対して、左右で異なる重み設定を同時に試せます。どの語を重くしたときに、どの候補が上位へ動くかをその場で比較できます。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>重要語による順位変化</strong>
+            <p>均等重みと重点重みを左右で見比べます。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>キーワードと重み</strong>
+            <p>左右それぞれで語句と倍率を調整できます。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>候補別ランキング差</strong>
+            <p>どの候補が重み変更で上がるかを確認します。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('priority')">共同利用方式を重視</button>
+        </div>
+        <div class="viz-card card-gap-16">
+          <h4>例示スライド 4 件</h4>
+          <p class="desc desc-compact">黄色は Query 関連語、青はその設定で特に重い語です。まず対象スライドを確認し、その後で左右の設定差による順位変化を見ます。</p>
+          <div id="weightExampleViz">
+            <p class="loading-note">読み込み中...</p>
+          </div>
+        </div>
+        <div class="viz-grid">
+          <div class="viz-card">
+            <h4>重み Query 設定 A</h4>
+            <p class="desc desc-compact">例: 均等重み。複数語を広く含むスライドが上がりやすい設定です。</p>
+            <div id="weightScenarioAList"></div>
+            <div class="btn-row toolbar-top">
+              <button class="btn btn-secondary" onclick="addScenarioKeyword('A')">+ キーワード追加</button>
+              <button class="btn btn-secondary" onclick="resetWeightScenario('A')">初期化</button>
+            </div>
+          </div>
+          <div class="viz-card">
+            <h4>重み Query 設定 B</h4>
+            <p class="desc desc-compact">例: 「共同利用方式」を重視。特定語を強めたときの順位変化を確認できます。</p>
+            <div id="weightScenarioBList"></div>
+            <div class="btn-row toolbar-top">
+              <button class="btn btn-secondary" onclick="addScenarioKeyword('B')">+ キーワード追加</button>
+              <button class="btn btn-secondary" onclick="resetWeightScenario('B')">初期化</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row toolbar-block">
+          <button class="btn btn-primary" onclick="runWeightingCompare(event)">左右比較を更新</button>
+          <button class="btn btn-secondary" onclick="resetAllWeightScenarios()">デフォルトに戻す</button>
+        </div>
+        <div id="weightViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>左右設定の比較結果をここに表示します</strong>
+            <p>更新すると、設定 A/B の候補一覧と順位差が同じレイアウトで並びます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Q5: Visual Panel ────────────────────────────────────────────── -->
+    <div class="panel" id="panel-visual">
+      <div class="card">
+        <h3>Q5: 文字と画像の類似度比較</h3>
+        <p class="desc">テキスト Query とスライド画像の類似度を比較します。「赤字」のような視覚特徴を探したい場合に、どの書き方が画像に近づくかを確認するページです。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>文字表現と画像の橋渡し</strong>
+            <p>同じ意図でも、どの言い換えが画像へ近づくかを見ます。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>Query / 言い換え / 画像</strong>
+            <p>サンプル画像でも手元の画像でも比較できます。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>画像順位 / プロンプト行列</strong>
+            <p>強い書き方と当たりやすい画像を同時に確認します。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('visual')">赤字サンプルを適用</button>
+        </div>
+        <div class="form-group">
+          <label>検索クエリ</label>
+          <input type="text" id="visualQuery" value="赤字">
+        </div>
+        <div class="form-group">
+          <label>言い換え候補（1行に1つ）</label>
+          <textarea id="visualRewrites" rows="4">赤字
+赤い文字で強調された注意書き
+赤色テキストの警告文
+[赤字]の注意事項</textarea>
+        </div>
+        <div class="form-group">
+          <label>比較するスライド画像</label>
+          <input type="file" id="visualImageInput" accept="image/*" multiple>
+        </div>
+        <div class="btn-row toolbar-bottom">
+          <button class="btn btn-secondary" onclick="loadVisualSampleSlides()">サンプル画像を読み込む</button>
+          <button class="btn btn-secondary" onclick="clearVisualSlides()">画像をクリア</button>
+        </div>
+        <div id="visualImagePreview" class="visual-image-grid"></div>
+        <button class="btn btn-primary" onclick="runVisual(event)">分析実行</button>
+        <div id="visualViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>画像比較結果はここに表示されます</strong>
+            <p>分析実行後に、画像ランキング、強いプロンプト候補、プロンプト x 画像行列を確認できます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Q6: Delimiters Panel ────────────────────────────────────────── -->
+    <div class="panel" id="panel-delimiters">
+      <div class="card">
+        <h3>Q6: 区切り文字の影響分析</h3>
+        <p class="desc">同じキーワードを異なる区切り文字で結合した際のEmbedding変化を比較します。埋め込み上の近さと実際の検索結果の両方をまとめて確認できます。</p>
+        <div class="experiment-guide">
+          <div class="guide-card">
+            <span>何を見るか</span>
+            <strong>区切り方による揺れ</strong>
+            <p>半角スペース基準で、改行や括弧との差を測ります。</p>
+          </div>
+          <div class="guide-card">
+            <span>入力するもの</span>
+            <strong>結合したいキーワード群</strong>
+            <p>1 行 1 語で入れると複数の区切り文字で自動比較します。</p>
+          </div>
+          <div class="guide-card">
+            <span>結果の読み方</span>
+            <strong>埋め込み差分と検索差分</strong>
+            <p>ヒートマップ、基準類似度、検索比較を順に見ます。</p>
+          </div>
+        </div>
+        <div class="panel-shortcuts">
+          <button class="chip-action" onclick="applyPreset('delimiter')">区切り文字サンプル</button>
+        </div>
+        <div class="form-group">
+          <label>キーワード（1行に1つ）</label>
+          <textarea id="delimKeywords" rows="4">標準準拠版
+地方公共団体システム
+ガバメントクラウド
+共同利用方式</textarea>
+        </div>
+        <button class="btn btn-primary" onclick="runDelimiters(event)">分析実行</button>
+        <div id="delimViz" class="result-stage">
+          <div class="result-placeholder">
+            <span class="result-placeholder-label">結果</span>
+            <strong>区切り文字比較の結果はここに表示されます</strong>
+            <p>実行すると、比較サマリー、区切り一覧、ヒートマップ、検索比較が一続きで表示されます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Documents Panel ─────────────────────────────────────────────── -->
+    <div class="panel" id="panel-documents">
+      <div class="card">
+        <h3>ドキュメント管理</h3>
+        <p class="desc">検索対象のドキュメントを登録・管理します。段落単位 / スライド単位を使う場合は、テキスト全体の構造を保ったまま投入されます。</p>
+        <div class="form-group">
+          <label>テキスト（空行で区切り）</label>
+          <textarea id="docTexts" rows="8" placeholder="ドキュメント1&#10;&#10;ドキュメント2"></textarea>
+        </div>
+        <div class="form-group inline-fields">
+          <div class="inline-field"><label>チャンク方法</label>
+            <select id="chunkMethod">
+              <option value="">そのまま</option>
+              <option value="sentences">文単位</option>
+              <option value="characters">文字数単位</option>
+              <option value="paragraphs">段落単位</option>
+              <option value="slides">スライド単位</option>
+            </select>
+          </div>
+          <div class="inline-field inline-field-fixed"><label>ソース名</label>
+            <input type="text" id="docSource" placeholder="sample">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="addDocs()">追加</button>
+          <button class="btn btn-secondary" onclick="loadDocs()">更新</button>
+          <button class="btn btn-danger" onclick="clearDocs()">全削除</button>
+          <button class="btn btn-secondary" onclick="loadSampleDocs()">サンプル投入</button>
+        </div>
+        <div id="docViz" class="result-stage result-stage-compact"></div>
+        <div id="docList" class="result-stage result-stage-compact"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
